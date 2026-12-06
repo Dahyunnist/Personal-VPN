@@ -6,6 +6,12 @@
 namespace personal_vpn::core
 {
 
+std::shared_ptr<PacketBufferPool> OutboundFrameQueue::shared_buffer_pool()
+{
+    static auto pool = std::make_shared<PacketBufferPool>(16U, 256U * 1024U);
+    return pool;
+}
+
 OutboundFrameQueue::OutboundFrameQueue(const std::size_t maximum_frames,
                                        const std::size_t maximum_bytes)
     : maximum_frames_(maximum_frames), maximum_bytes_(maximum_bytes)
@@ -18,7 +24,16 @@ OutboundFrameQueue::OutboundFrameQueue(const std::size_t maximum_frames,
 
 bool OutboundFrameQueue::try_enqueue(const protocol::Frame& frame)
 {
-    return try_enqueue(protocol::encode_frame(frame));
+    const auto encoded_size = protocol::kHeaderSize + frame.payload.size();
+    if (queue_.size() >= maximum_frames_ || encoded_size > maximum_bytes_ - queued_bytes_)
+    {
+        return false;
+    }
+    auto encoded_frame = buffer_pool_->acquire(encoded_size);
+    protocol::encode_frame(frame, *encoded_frame);
+    queued_bytes_ += encoded_frame->size();
+    queue_.push_back(std::move(encoded_frame));
+    return true;
 }
 
 bool OutboundFrameQueue::try_enqueue(Buffer encoded_frame)

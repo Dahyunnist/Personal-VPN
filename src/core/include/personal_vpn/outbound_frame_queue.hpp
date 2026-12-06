@@ -2,6 +2,7 @@
 #define PERSONAL_VPN_OUTBOUND_FRAME_QUEUE_HPP
 
 #include "personal_vpn/protocol.hpp"
+#include "personal_vpn/packet_buffer_pool.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -34,10 +35,13 @@ class OutboundFrameQueue
     [[nodiscard]] std::size_t maximum_bytes() const noexcept { return maximum_bytes_; }
 
    private:
+    [[nodiscard]] static std::shared_ptr<PacketBufferPool> shared_buffer_pool();
+
     const std::size_t maximum_frames_;
     const std::size_t maximum_bytes_;
     std::size_t queued_bytes_{0U};
     std::deque<BufferPtr> queue_;
+    std::shared_ptr<PacketBufferPool> buffer_pool_{shared_buffer_pool()};
 };
 
 } // namespace personal_vpn::core

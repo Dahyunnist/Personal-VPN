@@ -184,7 +184,7 @@ jobs:
           assert result.get("iterations") == 200000
           assert isinstance(result.get("encoded_bytes"), int) and result["encoded_bytes"] > 0
           assert isinstance(result.get("checksum"), int)
-          for field in ("encode_mib_per_second", "decode_mib_per_second"):
+          for field in ("encode_mib_per_second", "queue_allocate_mib_per_second", "packet_buffer_pool_mib_per_second", "decode_mib_per_second"):
               value = result.get(field)
               assert isinstance(value, (int, float)) and math.isfinite(value) and value > 0
           PY

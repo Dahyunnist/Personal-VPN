@@ -5,6 +5,8 @@
 #include <boost/asio/bind_executor.hpp>
 #include <boost/asio/write.hpp>
 
+#include <algorithm>
+#include <array>
 #include <exception>
 #include <utility>
 
@@ -120,6 +122,7 @@ void TlsTunnelSession::start_on_strand()
         return;
     }
     deadline_timer_.expires_after(handshake_timeout_);
+    handshake_started_at_ = std::chrono::steady_clock::now();
     deadline_timer_.async_wait(boost::asio::bind_executor(
         strand_,
         [self = shared_from_this()](const boost::system::error_code& error)
@@ -147,6 +150,23 @@ void TlsTunnelSession::handle_handshake(const boost::system::error_code& error)
     {
         return;
     }
+    if (metrics_)
+    {
+        constexpr std::array<std::uint64_t, 8U> bounds_ms{1U, 5U, 10U, 25U, 50U, 100U, 500U,
+                                                          1'000U};
+        const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - handshake_started_at_);
+        const auto duration_ms = static_cast<std::uint64_t>(std::max<std::int64_t>(0, elapsed.count()));
+        ++metrics_->handshake_duration_count;
+        metrics_->handshake_duration_sum_ms.fetch_add(duration_ms);
+        for (std::size_t index = 0; index < bounds_ms.size(); ++index)
+        {
+            if (duration_ms <= bounds_ms[index])
+            {
+                ++metrics_->handshake_duration_buckets[index];
+            }
+        }
+    }
     if (error)
     {
         if (metrics_)
@@ -172,10 +192,11 @@ void TlsTunnelSession::handle_handshake(const boost::system::error_code& error)
 
 void TlsTunnelSession::read_next()
 {
-    if (stopped_)
+    if (stopped_ || read_paused_for_backpressure_ || read_in_progress_)
     {
         return;
     }
+    read_in_progress_ = true;
     stream_.async_read_some(
         boost::asio::buffer(read_buffer_),
         boost::asio::bind_executor(
@@ -188,6 +209,7 @@ void TlsTunnelSession::read_next()
 void TlsTunnelSession::handle_read(const boost::system::error_code& error,
                                    const std::size_t bytes_transferred)
 {
+    read_in_progress_ = false;
     if (stopped_)
     {
         return;
@@ -229,11 +251,40 @@ void TlsTunnelSession::handle_read(const boost::system::error_code& error,
     }
     catch (const std::exception&)
     {
+        if (metrics_)
+        {
+            ++metrics_->frame_decode_errors;
+        }
         close_now();
         return;
     }
     if (!stopped_ && !close_after_write_)
     {
+        read_next();
+    }
+}
+
+void TlsTunnelSession::update_read_backpressure()
+{
+    const auto frame_count = outbound_queue_.size();
+    const auto queued_bytes = outbound_queue_.queued_bytes();
+    const auto maximum_frames = outbound_queue_.maximum_frames();
+    const auto maximum_bytes = outbound_queue_.maximum_bytes();
+    if (!read_paused_for_backpressure_ &&
+        (frame_count >= (maximum_frames * 3U + 3U) / 4U ||
+         queued_bytes >= (maximum_bytes * 3U + 3U) / 4U))
+    {
+        read_paused_for_backpressure_ = true;
+        if (metrics_)
+        {
+            ++metrics_->backpressure_pause_triggers;
+        }
+        return;
+    }
+    if (read_paused_for_backpressure_ && frame_count <= maximum_frames / 2U &&
+        queued_bytes <= maximum_bytes / 2U)
+    {
+        read_paused_for_backpressure_ = false;
         read_next();
     }
 }
@@ -298,6 +349,7 @@ bool TlsTunnelSession::enqueue_frame(const protocol::Frame& frame)
     {
         return false;
     }
+    update_read_backpressure();
     if (!write_in_progress_)
     {
         write_next();
@@ -342,6 +394,7 @@ void TlsTunnelSession::handle_write(const boost::system::error_code& error,
         return;
     }
     outbound_queue_.pop_front();
+    update_read_backpressure();
     write_next();
 }
 

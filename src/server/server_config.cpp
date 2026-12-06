@@ -183,6 +183,11 @@ ServerConfig parse_server_arguments(const std::vector<std::string>& arguments)
             config.metrics_interval_seconds =
                 static_cast<std::uint32_t>(parse_unsigned(option, value, 0U, 86'400U));
         }
+        else if (option == "--metrics-http-port")
+        {
+            config.metrics_http_port = static_cast<std::uint16_t>(
+                parse_unsigned(option, value, 0U, std::numeric_limits<std::uint16_t>::max()));
+        }
         else if (option == "--metrics-format")
         {
             if (value == "json")
@@ -235,6 +240,7 @@ std::string server_usage(const std::string& executable_name)
            "  --idle-timeout SEC       Inbound frame idle deadline (default: 300)\n"
            "  --metrics-interval SEC   Metrics interval; 0 disables (default: 60)\n"
            "  --metrics-format FORMAT  json or prometheus (default: json)\n"
+           "  --metrics-http-port PORT Loopback-only /metrics; 0 disables (default: 9100)\n"
            "  --version                Show the product version\n"
            "  -h, --help               Show this help\n";
 }

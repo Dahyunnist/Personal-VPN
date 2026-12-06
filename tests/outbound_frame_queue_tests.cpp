@@ -100,6 +100,25 @@ void test_clear_and_empty_errors()
     }
 }
 
+void test_packet_buffer_pool_reuses_bounded_buffers()
+{
+    auto pool = std::make_shared<PacketBufferPool>(2U, 8'192U);
+    auto first = pool->acquire(1'500U);
+    auto* const first_address = first.get();
+    const auto first_capacity = first->capacity();
+    first.reset();
+    check(pool->cached_buffers() == 1U && pool->cached_bytes() == first_capacity,
+          "released packet buffer is cached within configured bounds");
+    auto reused = pool->acquire(1'400U);
+    check(reused.get() == first_address && reused->empty(),
+          "suitable packet buffer is reused and cleared");
+    reused.reset();
+    auto oversized = pool->acquire(32'000U);
+    oversized.reset();
+    check(pool->cached_buffers() == 1U && pool->cached_bytes() <= 8'192U,
+          "oversized buffers are released instead of growing the cache");
+}
+
 } // namespace
 
 int main()
@@ -108,6 +127,7 @@ int main()
     test_queue_owns_encoded_data();
     test_frame_and_byte_backpressure();
     test_clear_and_empty_errors();
+    test_packet_buffer_pool_reuses_bounded_buffers();
 
     if (failures != 0)
     {

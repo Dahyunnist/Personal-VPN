@@ -68,6 +68,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND PERSONAL_VPN_BUILD_LINUX_TRANSPORT)
 
     add_library(personal_vpn_server_transport
         src/server/linux_tun_device.cpp
+        src/server/metrics_http_server.cpp
         src/server/metrics_exporter.cpp
         src/server/server_config.cpp
         src/server/tls_tunnel_server.cpp
@@ -109,6 +110,7 @@ add_library(personal_vpn_core
     src/core/client_session_controller.cpp
     src/core/lease_manager.cpp
     src/core/outbound_frame_queue.cpp
+    src/core/packet_buffer_pool.cpp
     src/core/session_controller.cpp
     src/core/tunnel_router.cpp
 )

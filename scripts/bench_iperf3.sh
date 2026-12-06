@@ -3,14 +3,16 @@ set -euo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: bench_iperf3.sh --direct HOST --vpn HOST [options]
+Usage: bench_iperf3.sh (--direct HOST --vpn HOST | --loopback HOST) [options]
 
 Requires iperf3, ping, python3, and a reachable iperf3 server on each path.
 The direct and VPN paths must target equivalent server capacity.
+Use --loopback 127.0.0.1 for a local mock path; it does not measure VPN/TUN.
 
 Options:
   --direct HOST       Direct-path iperf3/ping target
   --vpn HOST          VPN-path iperf3/ping target
+  --loopback HOST     Run a local mock/loopback path only
   --duration SEC      Duration for each iperf3 run (default: 30)
   --repetitions N     Runs per path and parallelism (default: 3)
   --udp-bitrate RATE  UDP target rate (default: 50M; choose below link capacity)
@@ -27,6 +29,7 @@ EOF
 
 direct_host=
 vpn_host=
+loopback_host=
 duration=30
 repetitions=3
 udp_bitrate=50M
@@ -35,7 +38,7 @@ output_dir=
 
 while (($# > 0)); do
     case "$1" in
-        --direct|--vpn|--duration|--repetitions|--udp-bitrate|--tunnel-pid|--output)
+        --direct|--vpn|--loopback|--duration|--repetitions|--udp-bitrate|--tunnel-pid|--output)
             if (($# < 2)); then
                 echo "missing value for $1" >&2
                 exit 2
@@ -46,6 +49,7 @@ while (($# > 0)); do
             case "$option" in
                 --direct) direct_host=$value ;;
                 --vpn) vpn_host=$value ;;
+                --loopback) loopback_host=$value ;;
                 --duration) duration=$value ;;
                 --repetitions) repetitions=$value ;;
                 --udp-bitrate) udp_bitrate=$value ;;
@@ -65,8 +69,13 @@ while (($# > 0)); do
     esac
 done
 
-if [[ -z "$direct_host" || -z "$vpn_host" ]]; then
-    echo "both --direct and --vpn are required" >&2
+if [[ -n "$loopback_host" ]]; then
+    if [[ -n "$direct_host" || -n "$vpn_host" ]]; then
+        echo "--loopback cannot be combined with --direct or --vpn" >&2
+        exit 2
+    fi
+elif [[ -z "$direct_host" || -z "$vpn_host" ]]; then
+    echo "provide both --direct and --vpn, or --loopback" >&2
     usage >&2
     exit 2
 fi
@@ -193,8 +202,12 @@ run_path() {
     done
 }
 
-run_path direct "$direct_host"
-run_path vpn "$vpn_host"
+if [[ -n "$loopback_host" ]]; then
+    run_path loopback-mock "$loopback_host"
+else
+    run_path direct "$direct_host"
+    run_path vpn "$vpn_host"
+fi
 
 python3 - "$summary" "$output_dir/ping-summary.csv" "$output_dir/performance-benchmark.md" "$duration" "$repetitions" "$output_dir/raw/tunnel-process-samples.csv" <<'PY'
 import csv
@@ -214,7 +227,7 @@ lines = ["# iperf3 性能采样", "",
          "- 保留 `raw/` 下逐次 JSON 和 ping 原文。", "",
          "## TCP/UDP 结果", "", "| 路径 | 协议/并行流 | 中位接收 Mbps | 中位发送 Mbps | 客户端 CPU% | 服务端 CPU% | UDP 抖动 ms | UDP 丢包% |",
          "|---|---:|---:|---:|---:|---:|"]
-for label in ("direct", "vpn"):
+for label in ("direct", "vpn", "loopback-mock"):
     for protocol, streams in (("tcp", "1"), ("tcp", "4"), ("udp", "1")):
         rows = [row for row in iperf if row["path"] == label and row["protocol"] == protocol and row["streams"] == streams]
         def median(field):
@@ -235,7 +248,7 @@ if samples:
     lines.append(f"| {statistics.mean(cpus):.3f} | {max(rss)} | {len(samples)} |")
 else:
     lines.append("| N/A | N/A | 0 | 未提供本机 `--tunnel-pid`；不得据此声称已测 VPN 进程资源。")
-lines += ["", "## 测试边界", "", "结果只适用于本次主机、链路、MTU、iperf3 版本和 VPN 配置。确认 `vpn` 路径实际经过隧道，并核对直连/隧道两侧服务端负载后，才可作对比。", ""]
+lines += ["", "## 测试边界", "", "结果只适用于本次主机、链路、MTU、iperf3 版本和配置。`loopback-mock` 仅测本机网络栈，不测 VPN/TUN，不可与直连/VPN 路径混作性能结论。对比报告只有在确认 `vpn` 路径实际经过隧道，并核对两侧服务端负载后才有效。", ""]
 Path(report_path).write_text("\n".join(lines), encoding="utf-8")
 PY
 

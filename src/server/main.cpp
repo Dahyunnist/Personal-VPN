@@ -1,6 +1,7 @@
 #include "personal_vpn/lease_manager.hpp"
 #include "personal_vpn/linux_tun_device.hpp"
 #include "personal_vpn/metrics_exporter.hpp"
+#include "personal_vpn/metrics_http_server.hpp"
 #include "personal_vpn/server_config.hpp"
 #include "personal_vpn/tls_security.hpp"
 #include "personal_vpn/tls_tunnel_server.hpp"
@@ -12,6 +13,8 @@
 #include <cstdlib>
 #include <exception>
 #include <iostream>
+#include <memory>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -140,6 +143,25 @@ int run_server(const personal_vpn::server::ServerConfig& config)
     };
     wait_for_signal();
     server->start();
+    std::unique_ptr<personal_vpn::server::MetricsHttpServer> metrics_http_server;
+    if (config.metrics_http_port != 0U)
+    {
+        const std::weak_ptr<TlsTunnelServer> weak_server(server);
+        metrics_http_server = std::make_unique<personal_vpn::server::MetricsHttpServer>(
+            config.metrics_http_port,
+            [weak_server]
+            {
+                const auto active_server = weak_server.lock();
+                if (!active_server)
+                {
+                    throw std::runtime_error("VPN server is stopping");
+                }
+                return personal_vpn::server::render_server_metrics_prometheus(
+                    active_server->metrics_snapshot(), active_server->active_session_count());
+            });
+        std::cout << "Prometheus metrics available on "
+                  << metrics_http_server->local_endpoint() << "/metrics\n";
+    }
     schedule_metrics(metrics_timer,
                      server,
                      std::chrono::seconds(config.metrics_interval_seconds),

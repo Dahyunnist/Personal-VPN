@@ -27,6 +27,11 @@ int main()
     metrics.queue_overflows = 2U;
     metrics.uplink_bytes = 4'096U;
     metrics.downlink_bytes = 8'192U;
+    metrics.frame_decode_errors = 3U;
+    metrics.backpressure_pause_triggers = 4U;
+    metrics.handshake_duration_count = 2U;
+    metrics.handshake_duration_sum_ms = 12U;
+    metrics.handshake_duration_buckets[2] = 1U;
     const auto json = personal_vpn::server::render_server_metrics_json(metrics, 3U);
     check(json.find("\"schema_version\":1") != std::string::npos,
           "JSON metrics declare schema version");
@@ -51,7 +56,16 @@ int main()
               prometheus.find("personal_vpn_queue_overflows_total 2") != std::string::npos &&
               prometheus.find("personal_vpn_uplink_bytes_total 4096") != std::string::npos &&
               prometheus.find("personal_vpn_downlink_bytes_total 8192") != std::string::npos &&
-              prometheus.find("personal_vpn_active_sessions 3") != std::string::npos,
+              prometheus.find("personal_vpn_active_sessions 3") != std::string::npos &&
+              prometheus.find("vpn_active_sessions 3") != std::string::npos &&
+              prometheus.find("vpn_bytes_tx_total 8192") != std::string::npos &&
+              prometheus.find("vpn_bytes_rx_total 4096") != std::string::npos &&
+              prometheus.find("personal_vpn_frame_decode_errors_total 3") != std::string::npos &&
+              prometheus.find("personal_vpn_backpressure_pause_total 4") != std::string::npos &&
+              prometheus.find("vpn_frame_decode_errors_total 3") != std::string::npos &&
+              prometheus.find("vpn_backpressure_pause_total 4") != std::string::npos &&
+              prometheus.find("vpn_handshake_duration_ms_count 2") != std::string::npos &&
+              prometheus.find("vpn_handshake_duration_ms_sum 12") != std::string::npos,
           "Prometheus exposes bounded counters and active-session gauge");
     check(prometheus.find("client_address") == std::string::npos &&
               prometheus.find("fingerprint") == std::string::npos,

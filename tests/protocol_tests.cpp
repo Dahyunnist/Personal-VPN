@@ -53,6 +53,10 @@ void test_round_trip()
     {
         const auto original = sample_frame(static_cast<MessageType>(raw_type),
                                            0x0102030405060708ULL + raw_type);
+        auto reused_buffer = encode_frame(original);
+        reused_buffer.clear();
+        encode_frame(original, reused_buffer);
+        check(reused_buffer == encode_frame(original), "reused output storage encodes same frame");
         FrameDecoder decoder;
         const auto decoded = decoder.push(encode_frame(original));
         check(decoded.size() == 1U, "round trip emits exactly one frame");

@@ -75,6 +75,13 @@ bool is_known_message_type(const std::uint8_t raw_type) noexcept
 
 std::vector<std::uint8_t> encode_frame(const Frame& frame)
 {
+    std::vector<std::uint8_t> encoded;
+    encode_frame(frame, encoded);
+    return encoded;
+}
+
+void encode_frame(const Frame& frame, std::vector<std::uint8_t>& encoded)
+{
     if (!is_known_message_type(static_cast<std::uint8_t>(frame.type)))
     {
         throw ProtocolError(ProtocolErrorCode::UnknownMessageType, "unknown message type");
@@ -89,8 +96,8 @@ std::vector<std::uint8_t> encode_frame(const Frame& frame)
         throw ProtocolError(ProtocolErrorCode::PayloadTooLarge, "frame payload exceeds the protocol limit");
     }
 
-    std::vector<std::uint8_t> encoded;
     encoded.reserve(kHeaderSize + frame.payload.size());
+    encoded.clear();
     append_u32(encoded, kMagic);
     encoded.push_back(kVersion);
     encoded.push_back(static_cast<std::uint8_t>(frame.type));
@@ -98,7 +105,6 @@ std::vector<std::uint8_t> encode_frame(const Frame& frame)
     append_u32(encoded, static_cast<std::uint32_t>(frame.payload.size()));
     append_u64(encoded, frame.sequence);
     encoded.insert(encoded.end(), frame.payload.begin(), frame.payload.end());
-    return encoded;
 }
 
 std::vector<Frame> FrameDecoder::push(const std::uint8_t* data, const std::size_t size)

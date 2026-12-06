@@ -61,6 +61,7 @@ struct Frame
 [[nodiscard]] bool is_known_message_type(std::uint8_t raw_type) noexcept;
 
 [[nodiscard]] std::vector<std::uint8_t> encode_frame(const Frame& frame);
+void encode_frame(const Frame& frame, std::vector<std::uint8_t>& output);
 
 class FrameDecoder
 {

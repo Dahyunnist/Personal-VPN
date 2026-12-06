@@ -266,6 +266,13 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND PERSONAL_VPN_BUILD_LINUX_TRANSPORT)
     target_compile_options(metrics_exporter_tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     add_test(NAME metrics_exporter_tests COMMAND metrics_exporter_tests)
 
+    add_executable(metrics_http_server_tests metrics_http_server_tests.cpp)
+    target_link_libraries(metrics_http_server_tests PRIVATE PersonalVPN::ServerTransport)
+    target_compile_features(metrics_http_server_tests PRIVATE cxx_std_17)
+    target_compile_options(metrics_http_server_tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+    add_test(NAME metrics_http_server_tests COMMAND metrics_http_server_tests)
+    set_tests_properties(metrics_http_server_tests PROPERTIES TIMEOUT 10)
+
     add_test(
         NAME generate_test_pki
         COMMAND "${BASH_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/generate-dev-pki.sh"

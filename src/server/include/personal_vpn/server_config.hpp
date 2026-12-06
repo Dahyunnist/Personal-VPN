@@ -37,6 +37,7 @@ struct ServerConfig
     std::uint32_t handshake_timeout_seconds{10U};
     std::uint32_t idle_timeout_seconds{300U};
     std::uint32_t metrics_interval_seconds{60U};
+    std::uint16_t metrics_http_port{9'100U};
     MetricsFormat metrics_format{MetricsFormat::Json};
     bool show_help{false};
     bool show_version{false};

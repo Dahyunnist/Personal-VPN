@@ -17,7 +17,7 @@ cmake --build out/benchmark
 out/benchmark/protocol-benchmark 200000
 ```
 
-程序会输出一条 JSON 记录，供 CI 和后续对比工具保存原始结果。CI 会验证记录字段，确保基准错误通过输出管道传递，并将原始 JSON 写入工作流运行摘要。不得将微基准结果用作对外宣传的隧道吞吐量。
+程序会输出一条 JSON 记录，比较每帧临时分配与 `OutboundFrameQueue` 缓冲池路径。CI 会验证记录字段，确保基准错误通过输出管道传递，并将原始 JSON 写入工作流运行摘要。结果只支持缓冲区编码和队列决策，不代表 VPN 隧道吞吐量。
 
 ### 已记录的开发结果
 
@@ -59,6 +59,14 @@ scripts/bench_iperf3.sh \
 示例地址 `192.0.2.20` 是文档保留地址，运行前必须替换为真实 iperf3 服务端。直连与 VPN 参数必须指向等价服务端；运行 VPN 组时需确认路由确实经过隧道。`--udp-bitrate` 应低于链路容量，并在两组中保持一致。`--tunnel-pid` 只采样运行脚本这台 Linux 主机上的 VPN 进程；省略时报告会明确标为未测，不能声称已获得 VPN 进程 RSS/CPU。iperf3 自报 CPU 是 iperf3 两端统计，不等同 VPN 进程 CPU。
 
 脚本不自动创建 TUN、路由或防火墙，也不替代两台主机测试。若无 root/TUN 权限，只能报告真实可达路径实验或明确标注 loopback/mock 边界，不得将其写成端到端 VPN 数据。
+
+本机安装 `iperf3` 时，可用 loopback/mock 模式验证采集流程。先在一个终端启动 `iperf3 --server --bind 127.0.0.1`，再运行：
+
+```bash
+scripts/bench_iperf3.sh --loopback 127.0.0.1 --duration 10 --repetitions 3
+```
+
+报告会标记为 `loopback-mock`。它只测本机网络栈和采集流程，不测 VPN/TUN，也不提供 VPN 与直连对比。
 
 ```bash
 # 在通过 Linux 服务端可达的目标主机上运行：

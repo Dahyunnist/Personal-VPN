@@ -59,6 +59,7 @@ class TlsTunnelSession final : public core::TunnelPeer,
     void start_on_strand();
     void handle_handshake(const boost::system::error_code& error);
     void read_next();
+    void update_read_backpressure();
     void handle_read(const boost::system::error_code& error, std::size_t bytes_transferred);
     void apply_result(core::SessionResult result);
     bool enqueue_frame(const protocol::Frame& frame);
@@ -82,9 +83,12 @@ class TlsTunnelSession final : public core::TunnelPeer,
     const std::chrono::milliseconds idle_timeout_;
     ServerMetrics* metrics_;
     std::unique_ptr<core::SessionController> controller_;
+    std::chrono::steady_clock::time_point handshake_started_at_{};
     std::optional<core::Lease> route_lease_;
     std::array<std::uint8_t, 64U * 1024U> read_buffer_{};
     bool write_in_progress_{false};
+    bool read_in_progress_{false};
+    bool read_paused_for_backpressure_{false};
     bool close_after_write_{false};
     bool stopped_{false};
     bool established_counted_{false};
