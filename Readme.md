@@ -46,7 +46,7 @@ flowchart LR
 | WFP 动态会话集成 | 仍失败，正在定位 | `417a756` 远程 CI 证明 `FwpmEngineClose0` 成功；随后删除子层仍收到“对象被其他对象引用”。当前工作区补丁会统计残留过滤器归属，只作诊断，不删除未知对象；待远程复验 |
 | Windows ZIP 内容 | 本地校验未通过 | 包含客户端、broker 和安装脚本，但本机已有的 Wintun DLL 缺少随包许可证文件；该 ZIP 不可分发 |
 | 远程 CI（`417a756`） | WFP 集成失败；其余已完成门禁通过 | Linux Debug/Release、Windows Core Debug/Release、Windows 客户端构建与单测、broker 安装器、ZIP 校验、ASan/UBSan、fuzz、benchmark 和仓库策略通过；仅 WFP 真实清理测试失败。CodeQL 通过。清理失败已确认不是动态会话关闭错误 |
-| 性能与健壮性工具 | 已配置 | CI 含 sanitizer、协议 fuzz 和 benchmark 工作流；具体结果以对应工作流记录及项目文档为准 |
+| 性能与健壮性工具 | 已配置，隧道实测待执行 | CI 含 sanitizer、协议 fuzz 和协议 benchmark；新增 `scripts/bench_iperf3.sh` 采集直连/VPN TCP、UDP、RTT 与可选隧道进程 CPU/RSS。当前环境缺少 iperf3，未生成或编造端到端数据 |
 
 以上测试验证代码构建和自动化测试，不代表真实公网 IPv6 连通性、双主机部署或生产环境验证。Linux 服务端不会自动开启 IPv6 转发、配置云防火墙、上游路由或 NAT66；部署前请阅读 [IPv6 部署说明](docs/operations/ipv6-deployment.md)。
 
